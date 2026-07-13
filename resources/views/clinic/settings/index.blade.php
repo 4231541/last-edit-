@@ -98,6 +98,62 @@
     </div>
     @endif
 
+    {{-- Clinic Contact Card — all doctors --}}
+    @if(auth()->user()->doctor)
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="ph-bold ph-phone" style="margin-inline-end: 8px;"></i>
+                بيانات تواصل العيادة في الروشتة
+            </h3>
+        </div>
+        <div class="card-body">
+            <form action="{{ route('clinic.settings.clinic-phones') }}" method="POST">
+                @csrf
+                
+                {{-- Address Field --}}
+                <div class="form-group mb-16">
+                    <label class="form-label" style="font-weight: 700;">عنوان العيادة في الروشتة</label>
+                    <input type="text" name="clinic_address" class="form-control" 
+                           value="{{ old('clinic_address', auth()->user()->doctor->address) }}" 
+                           placeholder="مثال: القاهرة، مدينة نصر، شارع الطيران">
+                    <div class="text-sm text-muted mt-4">هذا العنوان سيظهر في هيدر الروشتة المطبوعة.</div>
+                </div>
+
+                {{-- Phones Container --}}
+                <div class="form-group mb-16">
+                    <label class="form-label" style="font-weight: 700;">أرقام الهاتف في الروشتة</label>
+                    <div id="doctor-phones-container" style="display:flex;flex-direction:column;gap:8px;">
+                        @php
+                            $doctorPhones = auth()->user()->doctor->clinicPhonesList();
+                            if (empty($doctorPhones)) { $doctorPhones = ['']; }
+                        @endphp
+                        @foreach($doctorPhones as $dph)
+                        <div class="d-flex gap-8 align-center doctor-phone-row">
+                            <input type="text" name="clinic_phones[]" class="form-control" dir="ltr"
+                                   value="{{ $dph }}" placeholder="01xxxxxxxxx" style="flex:1;">
+                            <button type="button" class="btn btn-sm btn-ghost text-danger"
+                                    onclick="removeDoctorPhone(this)" title="حذف الرقم">
+                                <i class="ph-bold ph-trash"></i>
+                            </button>
+                        </div>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-sm btn-ghost mt-8" onclick="addDoctorPhone()"
+                            id="add-doctor-phone-btn" style="{{ count($doctorPhones) >= 5 ? 'display:none;' : '' }}">
+                        <i class="ph-bold ph-plus"></i> إضافة رقم آخر
+                    </button>
+                </div>
+
+                <button type="submit" class="btn btn-primary mt-16" style="width:100%;">
+                    <i class="ph-bold ph-floppy-disk"></i>
+                    حفظ بيانات العيادة
+                </button>
+            </form>
+        </div>
+    </div>
+    @endif
+
     {{-- Doctor Public Profile Info Card --}}
     @if(auth()->user()->doctor)
     <div class="card">
@@ -314,7 +370,27 @@
                     </div>
                     <div class="form-group" style="flex:2;min-width:200px;">
                         <label class="form-label">{{ __('clinic.settings.clinic_phone') }}</label>
-                        <input type="text" name="clinic_phone" class="form-control" dir="ltr" value="{{ $clinic->phone ?? '01007056015' }}" placeholder="01007056015">
+                        <div id="clinic-phones-container" style="display:flex;flex-direction:column;gap:8px;">
+                            @php
+                                $existingPhones = $clinic->phonesList();
+                                if (empty($existingPhones)) { $existingPhones = ['']; }
+                            @endphp
+                            @foreach($existingPhones as $ph)
+                            <div class="d-flex gap-8 align-center clinic-phone-row">
+                                <input type="text" name="clinic_phones[]" class="form-control" dir="ltr"
+                                       value="{{ $ph }}" placeholder="01xxxxxxxxx" style="flex:1;">
+                                <button type="button" class="btn btn-sm btn-ghost text-danger"
+                                        onclick="removeClinicPhone(this)" title="حذف الرقم">
+                                    <i class="ph-bold ph-trash"></i>
+                                </button>
+                            </div>
+                            @endforeach
+                        </div>
+                        <button type="button" class="btn btn-sm btn-ghost mt-8" onclick="addClinicPhone()"
+                                id="add-phone-btn" style="{{ count($existingPhones) >= 5 ? 'display:none;' : '' }}">
+                            <i class="ph-bold ph-plus"></i> إضافة رقم آخر
+                        </button>
+                        <div class="text-sm text-muted mt-4">يمكنك إضافة حتى 5 أرقام هاتف تظهر في هيدر الروشتة.</div>
                     </div>
                     <div class="form-group" style="flex:3;min-width:250px;">
                         <label class="form-label">{{ __('clinic.settings.clinic_address') }}</label>
@@ -352,6 +428,34 @@
             preview.style.background = 'linear-gradient(90deg,' + this.value + ',' + this.value + 'cc)';
         });
     })();
+
+    function addClinicPhone() {
+        const container = document.getElementById('clinic-phones-container');
+        const rows = container.querySelectorAll('.clinic-phone-row');
+        if (rows.length >= 5) return;
+        const div = document.createElement('div');
+        div.className = 'd-flex gap-8 align-center clinic-phone-row';
+        div.innerHTML = `<input type="text" name="clinic_phones[]" class="form-control" dir="ltr" placeholder="01xxxxxxxxx" style="flex:1;">
+            <button type="button" class="btn btn-sm btn-ghost text-danger" onclick="removeClinicPhone(this)" title="حذف الرقم">
+                <i class="ph-bold ph-trash"></i>
+            </button>`;
+        container.appendChild(div);
+        if (container.querySelectorAll('.clinic-phone-row').length >= 5) {
+            document.getElementById('add-phone-btn').style.display = 'none';
+        }
+    }
+
+    function removeClinicPhone(btn) {
+        const container = document.getElementById('clinic-phones-container');
+        const rows = container.querySelectorAll('.clinic-phone-row');
+        if (rows.length <= 1) {
+            // Just clear the value instead of removing the last row
+            btn.closest('.clinic-phone-row').querySelector('input').value = '';
+            return;
+        }
+        btn.closest('.clinic-phone-row').remove();
+        document.getElementById('add-phone-btn').style.display = '';
+    }
     </script>
     @endif {{-- end clinic admin branding --}}
 
@@ -858,5 +962,47 @@
         `;
         container.appendChild(row);
     }
+
+    function addDoctorPhone() {
+        const container = document.getElementById('doctor-phones-container');
+        if (!container) return;
+        const rows = container.querySelectorAll('.doctor-phone-row');
+        if (rows.length >= 5) return;
+        const div = document.createElement('div');
+        div.className = 'd-flex gap-8 align-center doctor-phone-row';
+        div.innerHTML = `<input type="text" name="clinic_phones[]" class="form-control" dir="ltr" placeholder="01xxxxxxxxx" style="flex:1;">
+            <button type="button" class="btn btn-sm btn-ghost text-danger" onclick="removeDoctorPhone(this)" title="حذف الرقم">
+                <i class="ph-bold ph-trash"></i>
+            </button>`;
+        container.appendChild(div);
+        if (container.querySelectorAll('.doctor-phone-row').length >= 5) {
+            const btn = document.getElementById('add-doctor-phone-btn');
+            if (btn) btn.style.display = 'none';
+        }
+    }
+
+    function removeDoctorPhone(btn) {
+        const container = document.getElementById('doctor-phones-container');
+        const rows = container.querySelectorAll('.doctor-phone-row');
+        if (rows.length <= 1) {
+            btn.closest('.doctor-phone-row').querySelector('input').value = '';
+            return;
+        }
+        btn.closest('.doctor-phone-row').remove();
+        const addBtn = document.getElementById('add-doctor-phone-btn');
+        if (addBtn) addBtn.style.display = '';
+    }
+
+    // Branding color picker
+    (function() {
+        const picker  = document.getElementById('colorPicker');
+        const hex     = document.getElementById('colorHex');
+        const preview = document.getElementById('branding-preview');
+        if (!picker) return;
+        picker.addEventListener('input', function () {
+            hex.textContent = this.value;
+            preview.style.background = 'linear-gradient(90deg,' + this.value + ',' + this.value + 'cc)';
+        });
+    })();
 </script>
 @endpush

@@ -138,7 +138,7 @@ return [
         'services_payment' => 'الخدمات الإضافية والدفع',
         'search_patient' => 'البحث عن مريض (الاسم / رقم الهاتف)',
         'no_services' => 'لا توجد خدمات إضافية متاحة.',
-        'mark_paid_desc' => 'تحديد كـ "تم الدفع" وإضافة القيمة للخزنة',
+        'mark_paid_desc' => 'يحسب السعر تلقائيًا حسب نوع الحجز (كشف/إعادة) + الخدمات ويسجله كمدفوع',
     ],
     'consultations' => [
         'title' => 'تقرير الكشف الطبي',
@@ -185,6 +185,9 @@ return [
         'show_all_histories' => 'عرض الكل',
         'show_less_histories' => 'عرض أقل',
         'no_previous_history' => 'لا توجد سجلات تاريخ مرضي سابقة.',
+        'patient_previous_diagnoses' => 'تشخيصات سابقة لهذا المريض',
+        'saved_diagnoses' => 'تشخيصات محفوظة (اضغط للإضافة)',
+        'quick_pick_history' => 'سجلات سابقة (اضغط لإعادة الإضافة)',
     ],
     'queue' => [
         'title' => 'طابور الانتظار',

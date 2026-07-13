@@ -125,7 +125,7 @@
                             @if(!$appointment->is_paid)
                                 <form action="{{ route('clinic.appointments.mark-paid', $appointment->id) }}" method="POST">
                                     @csrf
-                                    <button type="submit" class="btn btn-sm btn-outline">
+                                    <button type="submit" class="btn btn-sm btn-outline" title="{{ __('clinic.appointments.mark_paid_desc') }}">
                                         <i class="ph-bold ph-currency-dollar"></i>
                                         <span>{{ __('clinic.appointments.mark_paid') }}</span>
                                     </button>

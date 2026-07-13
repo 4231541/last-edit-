@@ -109,6 +109,33 @@
     margin-top: 3px;
 }
 
+.rx-print-clinic-phones {
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+}
+
+.rx-print-clinic-phone-item {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--primary);
+    white-space: nowrap;
+}
+
+.rx-print-clinic-phone-item + .rx-print-clinic-phone-item::before {
+    content: '|';
+    margin-inline-end: 10px;
+    color: var(--border-green);
+}
+
+.rx-print-clinic-address {
+    font-size: 10px;
+    color: var(--gray-text);
+    font-weight: 600;
+    margin-top: 4px;
+}
+
 /* لوجو العيادة على اليمين */
 .rx-print-tenant-logo-wrap {
     flex-shrink: 0;

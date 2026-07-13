@@ -67,7 +67,7 @@ class DoctorController extends Controller
                 'price' => $doctor->price,
                 'photo' => $doctor->photo_path ? asset('storage/'.$doctor->photo_path) : null,
                 'clinicId' => $doctor->clinics->first()?->id,
-                'address' => $doctor->city ?: ($doctor->governorate ?: 'القاهرة'),
+                'address' => $doctor->address ?: ($doctor->city ?: ($doctor->governorate ?: 'القاهرة')),
                 'city' => $doctor->city,
                 'governorate' => $doctor->governorate,
             ];
@@ -177,7 +177,7 @@ class DoctorController extends Controller
             'price' => $doctor->price,
             'photo' => $doctor->photo_path ? asset('storage/'.$doctor->photo_path) : null,
             'clinicId' => $doctor->clinics->first()?->id,
-            'address' => $doctor->city ?? 'القاهرة',
+            'address' => $doctor->address ?: ($doctor->city ?? 'القاهرة'),
             'email' => $doctor->email,
             'phone' => $doctor->phone,
             'workHours' => $workHours,

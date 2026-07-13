@@ -36,8 +36,11 @@ class ConsultationController extends Controller
 
         $diagnoses = Diagnosis::where('clinic_id', $clinic->id)->orderBy('name')->get();
         $symptoms = Symptom::where('clinic_id', $clinic->id)->orderBy('name')->get();
-        
+
         $previousHistories = $this->historyService->recentForPatient($patient->id);
+
+        // Diagnoses previously recorded for THIS patient (one-click quick pick)
+        $patientDiagnoses = $this->previousDiagnosesFor($patient->id);
 
         // Fetch active doctor's template schema
         $doctorId = auth()->user()->doctor?->id;
@@ -45,14 +48,14 @@ class ConsultationController extends Controller
             ->whereNotNull('schema')
             ->first();
 
-        $prescriptionSchema = $template ? $template->schema : [
+        $prescriptionSchema = $this->withHistoryStep($template ? $template->schema : [
             ['id' => 'symptoms', 'title' => 'History & Symptoms', 'enabled' => true, 'custom' => false],
             ['id' => 'vitals', 'title' => 'Vital Signs', 'enabled' => true, 'custom' => false],
             ['id' => 'diagnosis', 'title' => 'Diagnosis', 'enabled' => true, 'custom' => false],
             ['id' => 'investigations', 'title' => 'Investigations', 'enabled' => true, 'custom' => false],
             ['id' => 'medications', 'title' => 'Medications', 'enabled' => true, 'custom' => false],
             ['id' => 'notes', 'title' => 'Notes', 'enabled' => true, 'custom' => false],
-        ];
+        ]);
 
         // Also fetch investigations grouped by category
         $investigations = Investigation::orderBy('category')->orderBy('name')->get()->groupBy('category');
@@ -67,8 +70,8 @@ class ConsultationController extends Controller
 
         return view('clinic.consultations.create', compact(
             'appointment', 'patient', 'diagnoses', 'symptoms', 'clinic', 'previousHistories',
-            'prescriptionSchema', 'investigations', 'favoriteInvestigations', 'suggestionRules',
-            'diagnosticTemplate'
+            'patientDiagnoses', 'prescriptionSchema', 'investigations', 'favoriteInvestigations',
+            'suggestionRules', 'diagnosticTemplate'
         ));
     }
 
@@ -122,7 +125,7 @@ class ConsultationController extends Controller
             'doctor_id' => $appointment->doctor_id,
             'clinic_id' => $appointment->clinic_id,
             'symptoms' => is_array($validated['symptoms'] ?? null) ? implode(', ', $validated['symptoms']) : ($validated['symptoms'] ?? null),
-            'diagnosis' => $validated['diagnosis'],
+            'diagnosis' => $this->capitalizeDiagnosis($validated['diagnosis']),
             'treatment' => $validated['treatment'] ?? null,
             'notes' => $validated['notes'] ?? null,
             'bp' => $validated['bp'] ?? null,
@@ -200,22 +203,23 @@ class ConsultationController extends Controller
 
         $diagnoses = Diagnosis::where('clinic_id', $clinic->id)->orderBy('name')->get();
         $symptoms = Symptom::where('clinic_id', $clinic->id)->orderBy('name')->get();
-        
+
         $previousHistories = $this->historyService->recentForPatient($patient->id);
+        $patientDiagnoses = $this->previousDiagnosesFor($patient->id);
 
         $doctorId = $consultation->doctor_id;
         $template = PrescriptionTemplate::where('doctor_id', $doctorId)
             ->whereNotNull('schema')
             ->first();
 
-        $prescriptionSchema = $template ? $template->schema : [
+        $prescriptionSchema = $this->withHistoryStep($template ? $template->schema : [
             ['id' => 'symptoms', 'title' => 'History & Symptoms', 'enabled' => true, 'custom' => false],
             ['id' => 'vitals', 'title' => 'Vital Signs', 'enabled' => true, 'custom' => false],
             ['id' => 'diagnosis', 'title' => 'Diagnosis', 'enabled' => true, 'custom' => false],
             ['id' => 'investigations', 'title' => 'Investigations', 'enabled' => true, 'custom' => false],
             ['id' => 'medications', 'title' => 'Medications', 'enabled' => true, 'custom' => false],
             ['id' => 'notes', 'title' => 'Notes', 'enabled' => true, 'custom' => false],
-        ];
+        ]);
 
         $investigations = Investigation::orderBy('category')->orderBy('name')->get()->groupBy('category');
         $favoriteInvestigations = FavoriteInvestigation::where('doctor_id', $doctorId)->pluck('name')->toArray();
@@ -224,8 +228,8 @@ class ConsultationController extends Controller
 
         return view('clinic.consultations.edit', compact(
             'consultation', 'appointment', 'patient', 'diagnoses', 'symptoms', 'clinic', 'previousHistories',
-            'prescriptionSchema', 'investigations', 'favoriteInvestigations', 'suggestionRules',
-            'diagnosticTemplate'
+            'patientDiagnoses', 'prescriptionSchema', 'investigations', 'favoriteInvestigations',
+            'suggestionRules', 'diagnosticTemplate'
         ));
     }
 
@@ -270,7 +274,7 @@ class ConsultationController extends Controller
 
         $consultation->update([
             'symptoms' => is_array($validated['symptoms'] ?? null) ? implode(', ', $validated['symptoms']) : ($validated['symptoms'] ?? null),
-            'diagnosis' => $validated['diagnosis'],
+            'diagnosis' => $this->capitalizeDiagnosis($validated['diagnosis']),
             'treatment' => $validated['treatment'] ?? null,
             'notes' => $validated['notes'] ?? null,
             'bp' => $validated['bp'] ?? null,
@@ -356,10 +360,68 @@ class ConsultationController extends Controller
         $request->validate(['name' => 'required|string|max:255']);
 
         $diagnosis = Diagnosis::firstOrCreate(
-            ['clinic_id' => $clinicId, 'name' => trim($request->name)]
+            ['clinic_id' => $clinicId, 'name' => $this->capitalizeDiagnosis(trim($request->name))]
         );
 
         return response()->json(['id' => $diagnosis->id, 'name' => $diagnosis->name]);
+    }
+
+    /**
+     * Capitalize the first letter of every word — Latin letters only, so
+     * Arabic text and already-uppercased tokens (e.g. "DM", "COPD") are left intact.
+     */
+    private function capitalizeDiagnosis(string $value): string
+    {
+        return preg_replace_callback(
+            '/(^|\s)([a-z])/',
+            fn (array $m): string => $m[1].strtoupper($m[2]),
+            $value
+        );
+    }
+
+    /**
+     * Guarantee the "Patient Medical History" step exists and appears first,
+     * regardless of the doctor's saved prescription template.
+     *
+     * @param  array<int, array<string, mixed>>  $schema
+     * @return array<int, array<string, mixed>>
+     */
+    private function withHistoryStep(array $schema): array
+    {
+        foreach ($schema as $block) {
+            if (($block['id'] ?? null) === 'history') {
+                return $schema; // Respect an explicitly-positioned history step.
+            }
+        }
+
+        array_unshift($schema, [
+            'id' => 'history',
+            'title' => 'Patient Medical History',
+            'enabled' => true,
+            'custom' => false,
+        ]);
+
+        return $schema;
+    }
+
+    /**
+     * Distinct diagnoses previously recorded for a patient, newest first.
+     *
+     * @return \Illuminate\Support\Collection<int, string>
+     */
+    private function previousDiagnosesFor(int $patientId): \Illuminate\Support\Collection
+    {
+        return Consultation::where('patient_id', $patientId)
+            ->whereNotNull('diagnosis')
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->pluck('diagnosis')
+            ->flatMap(fn ($value) => preg_split('/\s*;\s*/', (string) $value))
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->unique()
+            ->take(12)
+            ->values();
     }
 
     public function storeSymptom(Request $request)

@@ -33,6 +33,7 @@ class Doctor extends Model
         'arabic_name',
         'email',
         'phone',
+        'clinic_phones',
         'address',
         'governorate',
         'city',
@@ -57,7 +58,26 @@ class Doctor extends Model
             'followup_price' => 'decimal:2',
             'gallery_images' => 'array',
             'diagnostic_template' => 'array',
+            'clinic_phones' => 'array',
         ];
+    }
+
+    /**
+     * Returns a flat deduplicated list of doctor-level clinic phones.
+     *
+     * @return array<string>
+     */
+    public function clinicPhonesList(): array
+    {
+        $list = [];
+        foreach ($this->clinic_phones ?? [] as $p) {
+            $p = trim($p);
+            if ($p !== '') {
+                $list[] = $p;
+            }
+        }
+
+        return array_values(array_unique($list));
     }
 
     /**

@@ -164,7 +164,8 @@ class SettingsController extends Controller
     {
         $request->validate([
             'primary_color' => 'nullable|regex:/^#[0-9a-fA-F]{6}$/',
-            'clinic_phone' => 'nullable|string|max:30',
+            'clinic_phones' => 'nullable|array|max:5',
+            'clinic_phones.*' => 'nullable|string|max:30',
             'clinic_address' => 'nullable|string|max:255',
             'clinic_logo' => 'nullable|image|mimes:jpg,jpeg,png,svg,webp|max:2048',
         ]);
@@ -172,15 +173,24 @@ class SettingsController extends Controller
         $clinic = $this->resolveClinic();
 
         $data = [];
+
         if ($request->filled('primary_color')) {
             $data['primary_color'] = $request->primary_color;
         }
-        if ($request->filled('clinic_phone')) {
-            $data['phone'] = $request->clinic_phone;
-        }
+
         if ($request->filled('clinic_address')) {
             $data['address'] = $request->clinic_address;
         }
+
+        // Save phones as JSON array; keep legacy `phone` synced to first entry
+        $phones = collect($request->input('clinic_phones', []))
+            ->map(fn ($p) => trim($p))
+            ->filter()
+            ->values()
+            ->all();
+
+        $data['phones'] = $phones ?: null;
+        $data['phone'] = $phones[0] ?? $clinic->phone;
 
         if ($request->hasFile('clinic_logo')) {
             if ($clinic->logo) {
@@ -193,7 +203,34 @@ class SettingsController extends Controller
             $clinic->update($data);
         }
 
-        return redirect()->back()->with('success', 'Branding updated successfully.');
+        return redirect()->back()->with('success', 'تم حفظ بيانات العيادة بنجاح.');
+    }
+
+    public function updateClinicPhones(Request $request)
+    {
+        $user = auth()->user();
+        if (! $user->doctor) {
+            return redirect()->back()->with('error', 'Doctor profile not found.');
+        }
+
+        $request->validate([
+            'clinic_phones' => 'nullable|array|max:5',
+            'clinic_phones.*' => 'nullable|string|max:30',
+            'clinic_address' => 'nullable|string|max:255',
+        ]);
+
+        $phones = collect($request->input('clinic_phones', []))
+            ->map(fn ($p) => trim($p))
+            ->filter()
+            ->values()
+            ->all();
+
+        $user->doctor->update([
+            'clinic_phones' => $phones ?: null,
+            'address' => trim($request->input('clinic_address') ?? ''),
+        ]);
+
+        return redirect()->back()->with('success', 'تم حفظ بيانات العيادة بنجاح.');
     }
 
     public function updatePhoto(Request $request)

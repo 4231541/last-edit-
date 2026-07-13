@@ -20,6 +20,7 @@
             :doctorName="$docName"
             :doctorSpec="$docSpec"
             :doctorPhoto="$docPhoto"
+            :doctorModel="$authDoc"
         />
 
         <div class="rx-patient-bar" dir="rtl">
@@ -214,6 +215,17 @@
 
 
                                     <div class="ph-add-section">
+                                        @php $prevHistoryTexts = $previousHistories->pluck('history_text')->map(fn($t)=>trim((string)$t))->filter()->unique()->take(10)->values(); @endphp
+                                        @if($prevHistoryTexts->isNotEmpty())
+                                        <div class="dx-quick-group mb-12">
+                                            <div class="dx-quick-label"><i class="ph-bold ph-clock-counter-clockwise"></i> {{ __('clinic.consultations.quick_pick_history') }}</div>
+                                            <div class="dx-quick-chips">
+                                                @foreach($prevHistoryTexts as $ht)
+                                                <button type="button" class="dx-quick-chip" onclick="addHistoryFromChip(@js($ht))" title="{{ $ht }}">{{ \Illuminate\Support\Str::limit($ht, 42) }}</button>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                        @endif
                                         <label class="form-label fw-700">{{ __('clinic.consultations.history_pending') }}</label>
                                         <div id="pending-histories-list" class="ph-pending-list mb-12"></div>
                                         <div style="position:relative;">
@@ -308,7 +320,29 @@
                                         </button>
                                     </div>
                                     <p class="form-hint mt-8"><i class="ph-bold ph-keyboard" style="font-size:11px;"></i> Press Enter or click "+ Add" to save a new diagnosis.</p>
-                                    
+
+                                    {{-- Quick pick: patient's previous + clinic saved diagnoses (one click) --}}
+                                    @if($patientDiagnoses->isNotEmpty())
+                                    <div class="dx-quick-group mt-12">
+                                        <div class="dx-quick-label"><i class="ph-bold ph-clock-counter-clockwise"></i> {{ __('clinic.consultations.patient_previous_diagnoses') }}</div>
+                                        <div class="dx-quick-chips">
+                                            @foreach($patientDiagnoses as $dx)
+                                            <button type="button" class="dx-quick-chip is-prev" onclick="addDx(@js($dx))">{{ $dx }}</button>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                    @endif
+                                    @if($diagnoses->isNotEmpty())
+                                    <div class="dx-quick-group mt-12">
+                                        <div class="dx-quick-label"><i class="ph-bold ph-bookmark-simple"></i> {{ __('clinic.consultations.saved_diagnoses') }}</div>
+                                        <div class="dx-quick-chips dx-quick-scroll">
+                                            @foreach($diagnoses as $dx)
+                                            <button type="button" class="dx-quick-chip" onclick="addDx(@js($dx->name), {{ $dx->id }})">{{ $dx->name }}</button>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                    @endif
+
                                     {{-- Suggestions Container --}}
                                     <div id="suggestions-container" style="display:none; margin-top:16px; padding:12px; background:var(--clr-primary-50); border:1px dashed var(--clr-primary-300); border-radius:8px;"></div>
                                 </div>
@@ -648,6 +682,18 @@
 .dx-item:hover{background:var(--clr-n-50);color:var(--clr-primary-600);}
 .dx-item-add{color:var(--clr-primary-600);font-weight:700;background:var(--clr-primary-50);}
 
+/* ── Quick-pick chips (one-click diagnoses / history) ── */
+.dx-quick-group{}
+.dx-quick-label{font-size:11px;font-weight:700;color:var(--clr-n-500);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.dx-quick-label i{color:var(--clr-primary-500);}
+.dx-quick-chips{display:flex;flex-wrap:wrap;gap:8px;}
+.dx-quick-scroll{max-height:132px;overflow-y:auto;padding:2px;}
+.dx-quick-chip{display:inline-flex;align-items:center;gap:5px;background:#fff;color:var(--clr-n-700);border:1px solid var(--clr-n-200);border-radius:20px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;line-height:1.2;}
+.dx-quick-chip:hover{background:var(--clr-primary-50);border-color:var(--clr-primary-300);color:var(--clr-primary-700);transform:translateY(-1px);}
+.dx-quick-chip::before{content:"\002B";font-weight:800;color:var(--clr-primary-400);}
+.dx-quick-chip.is-prev{background:var(--clr-primary-50);border-color:var(--clr-primary-200);color:var(--clr-primary-700);}
+.dx-quick-chip.is-prev::before{color:var(--clr-primary-500);}
+
 /* ── Medications ── */
 .cs-med-actions{display:flex;gap:8px;flex-wrap:wrap;margin-inline-start:auto;}
 .cs-quick-add{display:flex;gap:10px;align-items:center;padding:12px 20px;background:var(--clr-n-50);border-top:1px solid var(--clr-n-100);border-bottom:1px solid var(--clr-n-100);}
@@ -931,6 +977,20 @@ function removePendingHistory(index) {
     renderPendingHistories();
 }
 
+// One-click re-add of a previous history entry for this patient.
+function addHistoryFromChip(text) {
+    const t = String(text ?? '').trim();
+    if (!t) return;
+    if (pendingHistories.some(h => h.toLowerCase() === t.toLowerCase())) {
+        showToast(@json(app()->getLocale() === 'ar' ? 'مضاف بالفعل' : 'Already added'), '#f59e0b');
+        return;
+    }
+    pendingHistories.push(t);
+    renderPendingHistories();
+    showToast(@json(app()->getLocale() === 'ar' ? 'تمت الإضافة ✓' : 'Added ✓'));
+}
+window.addHistoryFromChip = addHistoryFromChip;
+
 function fetchHistorySuggestions(query) {
     fetch(`{{ route('clinic.histories.suggestions') }}?q=${encodeURIComponent(query)}&patient_id=${patientId}`, {
         headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
@@ -1011,8 +1071,13 @@ function renderDxTags() {
 
 function removeDx(i) { selectedDx.splice(i, 1); renderDxTags(); }
 
+// Capitalize the first letter of each word (Latin only — Arabic left untouched).
+function capitalizeDx(str) {
+    return String(str ?? '').replace(/(^|\s)([a-z])/g, (m, p1, p2) => p1 + p2.toUpperCase());
+}
+
 function addDx(name, id = null) {
-    const trimmed = name.trim();
+    const trimmed = capitalizeDx(String(name ?? '').trim());
     if (!trimmed || selectedDx.some(d => d.name.toLowerCase() === trimmed.toLowerCase())) return;
     selectedDx.push({ id, name: trimmed });
     renderDxTags();

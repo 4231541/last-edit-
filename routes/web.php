@@ -175,6 +175,7 @@ Route::middleware('auth')->group(function () {
         Route::post('settings/services', [SettingsController::class, 'storeService'])->name('settings.services.store');
         Route::delete('settings/services/{service}', [SettingsController::class, 'destroyService'])->name('settings.services.destroy');
         Route::post('settings/branding', [SettingsController::class, 'updateBranding'])->name('settings.branding');
+        Route::post('settings/clinic-phones', [SettingsController::class, 'updateClinicPhones'])->name('settings.clinic-phones');
         Route::post('settings/photo', [SettingsController::class, 'updatePhoto'])->name('settings.photo');
 
         // Reports

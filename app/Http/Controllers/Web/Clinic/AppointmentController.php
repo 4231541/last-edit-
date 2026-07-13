@@ -212,12 +212,9 @@ class AppointmentController extends Controller
         abort_if($appointment->clinic_id !== $clinicId, 403);
         abort_if($doctorId && $appointment->doctor_id !== $doctorId, 403);
 
-        $totalPrice = $appointment->total_price;
-        if ($totalPrice == 0 && $appointment->doctor) {
-            $basePrice = $appointment->type === 'followup' ? ($appointment->doctor->followup_price ?? 0) : ($appointment->doctor->price ?? 0);
-            $servicesPrice = $appointment->services()->sum('appointment_service.price');
-            $totalPrice = $basePrice + $servicesPrice;
-        }
+        // Auto-calculate the amount from the booking type (consultation / follow-up)
+        // plus any added services — no manual entry needed.
+        $totalPrice = $this->resolveAppointmentPrice($appointment);
 
         $appointment->update(['is_paid' => true, 'total_price' => $totalPrice]);
 
@@ -235,5 +232,26 @@ class AppointmentController extends Controller
         );
 
         return back()->with('success', 'Appointment marked as paid.');
+    }
+
+    /**
+     * Resolve an appointment's price from the doctor's current fee for the booking
+     * type (consultation / follow-up) plus any added services. Falls back to the
+     * amount captured at booking time when the doctor's fees aren't configured.
+     */
+    private function resolveAppointmentPrice(Appointment $appointment): float
+    {
+        $servicesPrice = (float) $appointment->services()->sum('appointment_service.price');
+
+        $basePrice = 0.0;
+        if ($appointment->doctor) {
+            $basePrice = (float) ($appointment->type === 'followup'
+                ? ($appointment->doctor->followup_price ?? 0)
+                : ($appointment->doctor->price ?? 0));
+        }
+
+        $computed = $basePrice + $servicesPrice;
+
+        return $computed > 0 ? $computed : (float) $appointment->total_price;
     }
 }

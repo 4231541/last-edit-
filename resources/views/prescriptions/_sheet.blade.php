@@ -24,6 +24,7 @@
     :doctorName="'Dr. '.$rx->doctorName()"
     :doctorSpec="$rx->doctorSpecialty()"
     :doctorPhoto="$rx->doctorPhotoPath()"
+    :doctorModel="$rx->consultation->doctor ?? null"
 />
 
 {{-- ══════════════ PATIENT BAR (Arabic, RTL, no gender) ══════════════ --}}

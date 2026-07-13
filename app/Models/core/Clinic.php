@@ -22,7 +22,35 @@ class Clinic extends Model
         'primary_color',
         'logo',
         'phone',
+        'phones',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'phones' => 'array',
+        ];
+    }
+
+    /**
+     * Returns a flat list of all phone numbers (legacy + multi-phone).
+     *
+     * @return array<string>
+     */
+    public function phonesList(): array
+    {
+        $list = [];
+        if (! empty($this->phone)) {
+            $list[] = $this->phone;
+        }
+        foreach ($this->phones ?? [] as $p) {
+            if (! empty($p) && $p !== $this->phone) {
+                $list[] = $p;
+            }
+        }
+
+        return array_values(array_unique($list));
+    }
 
     public function primaryColor(): string
     {

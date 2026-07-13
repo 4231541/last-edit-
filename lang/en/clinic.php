@@ -138,7 +138,7 @@ return [
         'services_payment' => 'Additional Services & Payment',
         'search_patient' => 'Search Patient (Name / Phone)',
         'no_services' => 'No additional services available.',
-        'mark_paid_desc' => 'Mark this appointment as fully paid',
+        'mark_paid_desc' => 'Auto-calculates the price by booking type (consultation / follow-up) + services and marks it paid',
     ],
     'consultations' => [
         'title' => 'Medical Consultation',
@@ -185,6 +185,9 @@ return [
         'show_all_histories' => 'Show All',
         'show_less_histories' => 'Show Less',
         'no_previous_history' => 'No previous medical history records.',
+        'patient_previous_diagnoses' => "Patient's Previous Diagnoses",
+        'saved_diagnoses' => 'Saved Diagnoses (click to add)',
+        'quick_pick_history' => 'Previous Entries (click to add)',
     ],
     'queue' => [
         'title' => 'Queue Screen',
